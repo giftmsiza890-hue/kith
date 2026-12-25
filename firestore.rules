@@ -1,0 +1,290 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(s) {
+      return s is string && s.size() >= 10 && s.size() <= 40;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'handle', 'bio', 'lookingFor', 'zkVerified', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'handle', 'bio', 'lookingFor', 'avatarUrl', 'themePreference', 'zkVerified', 'zkCommitment', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 40
+        && data.bio is string && data.bio.size() <= 400
+        && data.lookingFor in ['friends', 'dating', 'both', 'gaming']
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && (!('themePreference' in data) || data.themePreference in ['obsidian', 'slate', 'ember', 'paper'])
+        && data.zkVerified is bool
+        && (!('zkCommitment' in data) || (data.zkCommitment is string && data.zkCommitment.size() <= 128))
+        && isValidDateString(data.updatedAt);
+    }
+
+    function isValidPrivateUser(data) {
+      return data.keys().hasAll(['uid', 'walletAddress', 'balanceUsdc', 'totalMbTransferred', 'earningsUsd', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'walletAddress', 'balanceUsdc', 'totalMbTransferred', 'earningsUsd', 'payoutMethod', 'payoutAccountLabel', 'payoutThresholdUsd', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.walletAddress is string && data.walletAddress.size() <= 80
+        && data.balanceUsdc is number && data.balanceUsdc >= 0
+        && data.totalMbTransferred is number && data.totalMbTransferred >= 0
+        && data.earningsUsd is number && data.earningsUsd >= 0
+        && (!('payoutMethod' in data) || data.payoutMethod in ['bank_ach', 'instant_debit', 'mobile_money', 'usdc_offramp'])
+        && (!('payoutAccountLabel' in data) || (data.payoutAccountLabel is string && data.payoutAccountLabel.size() <= 120))
+        && (!('payoutThresholdUsd' in data) || (data.payoutThresholdUsd is number && data.payoutThresholdUsd >= 0))
+        && isValidDateString(data.createdAt)
+        && isValidDateString(data.updatedAt);
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'kind', 'amountUsd', 'mbDelta', 'description', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'kind', 'amountUsd', 'mbDelta', 'description', 'counterparty', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.kind in ['mb_earning', 'tip_sent', 'tip_received', 'payout_request']
+        && data.amountUsd is number
+        && data.mbDelta is number
+        && data.description is string && data.description.size() <= 240
+        && (!('counterparty' in data) || (data.counterparty is string && data.counterparty.size() <= 120))
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidPayoutRequest(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'amountUsd', 'method', 'destinationLabel', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'amountUsd', 'method', 'destinationLabel', 'status', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.amountUsd is number && data.amountUsd > 0
+        && data.method in ['bank_ach', 'instant_debit', 'mobile_money', 'usdc_offramp']
+        && data.destinationLabel is string && data.destinationLabel.size() >= 1 && data.destinationLabel.size() <= 120
+        && data.status in ['pending', 'processing', 'settled', 'cancelled']
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['id', 'name', 'topic', 'kind', 'ownerId', 'keyFingerprint', 'disappearSeconds', 'slowModeSeconds', 'kindnessFilter', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'topic', 'kind', 'ownerId', 'keyFingerprint', 'disappearSeconds', 'slowModeSeconds', 'kindnessFilter', 'pinnedMessageId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.topic is string && data.topic.size() <= 200
+        && data.kind in ['chat', 'voice', 'dating', 'games']
+        && isValidId(data.ownerId)
+        && data.keyFingerprint is string && data.keyFingerprint.size() <= 64
+        && data.disappearSeconds is number && data.disappearSeconds >= 0
+        && data.slowModeSeconds is number && data.slowModeSeconds >= 0
+        && data.kindnessFilter is bool
+        && (!('pinnedMessageId' in data) || (data.pinnedMessageId is string && data.pinnedMessageId.size() <= 128))
+        && isValidDateString(data.createdAt)
+        && isValidDateString(data.updatedAt);
+    }
+
+    function isValidEncryptedMessage(data) {
+      return data.keys().hasAll(['id', 'roomId', 'authorId', 'authorName', 'ciphertext', 'iv', 'keyFingerprint', 'sizeBytes', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['id', 'roomId', 'authorId', 'authorName', 'ciphertext', 'iv', 'keyFingerprint', 'sizeBytes', 'kind', 'expiresAtMs', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.roomId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 8000
+        && data.iv is string && data.iv.size() >= 1 && data.iv.size() <= 128
+        && data.keyFingerprint is string && data.keyFingerprint.size() <= 64
+        && data.sizeBytes is number && data.sizeBytes > 0
+        && data.kind in ['text', 'file', 'tip', 'system']
+        && (!('expiresAtMs' in data) || data.expiresAtMs is number)
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidModerationEntry(data) {
+      return data.keys().hasAll(['id', 'roomId', 'actorId', 'targetName', 'action', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['id', 'roomId', 'actorId', 'targetName', 'action', 'reason', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.roomId)
+        && isValidId(data.actorId)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && data.action in ['mute', 'kick', 'delete', 'report', 'slowmode', 'filter']
+        && data.reason is string && data.reason.size() <= 240
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['id', 'requesterId', 'targetId', 'targetName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'requesterId', 'targetId', 'targetName', 'matchNote', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.requesterId)
+        && isValidId(data.targetId)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && (!('matchNote' in data) || (data.matchNote is string && data.matchNote.size() <= 240))
+        && data.status in ['pending', 'connected', 'removed']
+        && isValidDateString(data.createdAt)
+        && isValidDateString(data.updatedAt);
+    }
+
+    function isValidSharedFile(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerName', 'cid', 'fileName', 'mimeType', 'sizeBytes', 'roomId', 'encrypted', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'ownerName', 'cid', 'fileName', 'mimeType', 'sizeBytes', 'roomId', 'encrypted', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() <= 80
+        && data.cid is string && data.cid.size() >= 8 && data.cid.size() <= 128
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.mimeType is string && data.mimeType.size() <= 120
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && isValidId(data.roomId)
+        && data.encrypted is bool
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidZkVerification(data) {
+      return data.keys().hasAll(['uid', 'attributeLabel', 'commitment', 'challenge', 'response', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'attributeLabel', 'commitment', 'challenge', 'response', 'createdAt'])
+        && isValidId(data.uid)
+        && data.attributeLabel is string && data.attributeLabel.size() <= 100
+        && data.commitment is string && data.commitment.size() == 64
+        && data.challenge is string && data.challenge.size() == 64
+        && data.response is string && data.response.size() == 64
+        && isValidDateString(data.createdAt);
+    }
+
+    function isValidCustomEmoji(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'shortcode', 'label', 'glyph', 'accent', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'shortcode', 'label', 'glyph', 'accent', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.shortcode is string && data.shortcode.size() >= 1 && data.shortcode.size() <= 24 && data.shortcode.matches('^[a-z0-9_]+$')
+        && data.label is string && data.label.size() <= 40
+        && data.glyph is string && data.glyph.size() >= 1 && data.glyph.size() <= 16
+        && data.accent is string && data.accent.size() <= 24
+        && isValidDateString(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().uid is string && existing().uid.size() > 0;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidPublicProfile(incoming()) && incoming().uid == request.auth.uid;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'lookingFor', 'avatarUrl', 'themePreference', 'zkVerified', 'zkCommitment', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidPrivateUser(incoming()) && incoming().uid == request.auth.uid;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidPrivateUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['walletAddress', 'balanceUsdc', 'totalMbTransferred', 'earningsUsd', 'payoutMethod', 'payoutAccountLabel', 'payoutThresholdUsd', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /ledger/{entryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(entryId) && isValidLedgerEntry(incoming()) && incoming().ownerId == request.auth.uid;
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /payouts/{payoutId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(payoutId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(payoutId) && isValidPayoutRequest(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().status == 'pending';
+        allow update: if isOwner(userId) && isValidId(payoutId) && isValidPayoutRequest(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          && incoming().status == 'cancelled';
+      }
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && existing().id is string && existing().id.size() > 0;
+      allow create: if isSignedIn() && isValidId(roomId) && isValidRoom(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(roomId) && isValidRoom(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().ownerId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'topic', 'disappearSeconds', 'slowModeSeconds', 'kindnessFilter', 'pinnedMessageId', 'updatedAt']);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId);
+        allow list: if isSignedIn() && existing().roomId == roomId;
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(messageId)
+          && isValidEncryptedMessage(incoming())
+          && incoming().roomId == roomId
+          && incoming().authorId == request.auth.uid;
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && existing().authorId == request.auth.uid;
+      }
+
+      match /moderation/{modId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(modId) && existing().actorId == request.auth.uid;
+        allow list: if isSignedIn() && existing().roomId == roomId && existing().actorId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(modId)
+          && isValidModerationEntry(incoming())
+          && incoming().roomId == roomId
+          && incoming().actorId == request.auth.uid;
+      }
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId) && (existing().requesterId == request.auth.uid || existing().targetId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().requesterId == request.auth.uid || existing().targetId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(friendshipId) && isValidFriendship(incoming()) && incoming().requesterId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(friendshipId) && isValidFriendship(incoming())
+        && incoming().requesterId == existing().requesterId
+        && (existing().requesterId == request.auth.uid || existing().targetId == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(friendshipId) && existing().requesterId == request.auth.uid;
+    }
+
+    match /sharedFiles/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if isSignedIn() && existing().ownerId is string && existing().ownerId.size() > 0;
+      allow create: if isSignedIn() && isValidId(fileId) && isValidSharedFile(incoming()) && incoming().ownerId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(fileId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /verifications/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidZkVerification(incoming()) && incoming().uid == request.auth.uid;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidZkVerification(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['attributeLabel', 'commitment', 'challenge', 'response', 'createdAt']);
+    }
+
+    match /customEmojis/{emojiId} {
+      allow get: if isSignedIn() && isValidId(emojiId);
+      allow list: if isSignedIn() && existing().ownerId is string && existing().ownerId.size() > 0;
+      allow create: if isSignedIn() && isValidId(emojiId) && isValidCustomEmoji(incoming()) && incoming().ownerId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(emojiId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

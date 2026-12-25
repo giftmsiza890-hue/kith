@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public, non-PII profile visible to signed-in community members.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bio": { "type": "string", "maxLength": 400 },
+        "lookingFor": { "type": "string", "enum": ["friends", "dating", "both", "gaming"] },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "themePreference": { "type": "string", "enum": ["obsidian", "slate", "ember", "paper"] },
+        "zkVerified": { "type": "boolean" },
+        "zkCommitment": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "bio", "lookingFor", "zkVerified", "updatedAt"]
+    },
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private user account, PII, wallet metadata, and payout configuration.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "walletAddress": { "type": "string", "maxLength": 80 },
+        "balanceUsdc": { "type": "number" },
+        "totalMbTransferred": { "type": "number" },
+        "earningsUsd": { "type": "number" },
+        "payoutMethod": { "type": "string", "enum": ["bank_ach", "instant_debit", "mobile_money", "usdc_offramp"] },
+        "payoutAccountLabel": { "type": "string", "maxLength": 120 },
+        "payoutThresholdUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "walletAddress", "balanceUsdc", "totalMbTransferred", "earningsUsd", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Tipping and bandwidth-to-cash ledger entry owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["mb_earning", "tip_sent", "tip_received", "payout_request"] },
+        "amountUsd": { "type": "number" },
+        "mbDelta": { "type": "number" },
+        "description": { "type": "string", "maxLength": 240 },
+        "counterparty": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "kind", "amountUsd", "mbDelta", "description", "createdAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Fiat bank or crypto off-ramp withdrawal request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountUsd": { "type": "number" },
+        "method": { "type": "string", "enum": ["bank_ach", "instant_debit", "mobile_money", "usdc_offramp"] },
+        "destinationLabel": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "processing", "settled", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "amountUsd", "method", "destinationLabel", "status", "createdAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Encrypted chat, voice, or game room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "kind": { "type": "string", "enum": ["chat", "voice", "dating", "games"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "keyFingerprint": { "type": "string", "maxLength": 64 },
+        "disappearSeconds": { "type": "number" },
+        "slowModeSeconds": { "type": "number" },
+        "kindnessFilter": { "type": "boolean" },
+        "pinnedMessageId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "topic", "kind", "ownerId", "keyFingerprint", "disappearSeconds", "slowModeSeconds", "kindnessFilter", "createdAt", "updatedAt"]
+    },
+    "EncryptedMessage": {
+      "title": "EncryptedMessage",
+      "description": "Client-side AES-GCM encrypted room message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "ciphertext": { "type": "string", "maxLength": 8000 },
+        "iv": { "type": "string", "maxLength": 128 },
+        "keyFingerprint": { "type": "string", "maxLength": 64 },
+        "sizeBytes": { "type": "number" },
+        "kind": { "type": "string", "enum": ["text", "file", "tip", "system"] },
+        "expiresAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "authorId", "authorName", "ciphertext", "iv", "keyFingerprint", "sizeBytes", "kind", "createdAt"]
+    },
+    "ModerationEntry": {
+      "title": "ModerationEntry",
+      "description": "Moderation report or room safety action log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "maxLength": 80 },
+        "action": { "type": "string", "enum": ["mute", "kick", "delete", "report", "slowmode", "filter"] },
+        "reason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roomId", "actorId", "targetName", "action", "reason", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend request or connection initiated by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "maxLength": 80 },
+        "matchNote": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "connected", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requesterId", "targetId", "targetName", "status", "createdAt", "updatedAt"]
+    },
+    "SharedFile": {
+      "title": "SharedFile",
+      "description": "Content-addressed SHA-256 metadata manifest for decentralized P2P sharing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "maxLength": 80 },
+        "cid": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sizeBytes": { "type": "number" },
+        "roomId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "encrypted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "ownerName", "cid", "fileName", "mimeType", "sizeBytes", "roomId", "encrypted", "createdAt"]
+    },
+    "ZkVerification": {
+      "title": "ZkVerification",
+      "description": "Zero-knowledge style commitment and challenge-response proof.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attributeLabel": { "type": "string", "maxLength": 100 },
+        "commitment": { "type": "string", "maxLength": 128 },
+        "challenge": { "type": "string", "maxLength": 128 },
+        "response": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "attributeLabel", "commitment", "challenge", "response", "createdAt"]
+    },
+    "CustomEmoji": {
+      "title": "CustomEmoji",
+      "description": "User-created custom emoji reaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shortcode": { "type": "string", "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "label": { "type": "string", "maxLength": 40 },
+        "glyph": { "type": "string", "maxLength": 16 },
+        "accent": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "shortcode", "label", "glyph", "accent", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII community profiles."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Private user account, wallet, and payout settings."
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "User wallet and MB-to-cash ledger records."
+    },
+    "/users/{userId}/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "User fiat payout withdrawal requests."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Chat, voice, dating, and game rooms."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncryptedMessage" },
+      "description": "E2E encrypted room messages."
+    },
+    "/rooms/{roomId}/moderation/{modId}": {
+      "schema": { "$ref": "#/entities/ModerationEntry" },
+      "description": "Room moderation actions and reports."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend connections and requests."
+    },
+    "/sharedFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/SharedFile" },
+      "description": "Decentralized SHA-256 CID file manifests."
+    },
+    "/verifications/{userId}": {
+      "schema": { "$ref": "#/entities/ZkVerification" },
+      "description": "Zero-knowledge proof commitments."
+    },
+    "/customEmojis/{emojiId}": {
+      "schema": { "$ref": "#/entities/CustomEmoji" },
+      "description": "Custom community emojis created by users."
+    }
+  }
+}
