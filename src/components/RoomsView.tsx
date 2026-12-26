@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import EmojiPicker from 'emoji-picker-react';
 import {
   Clock,
   Coins,
