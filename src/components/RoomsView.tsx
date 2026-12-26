@@ -77,6 +77,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
   const [draft, setDraft] = useState('');
   const [showCipher, setShowCipher] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [showNewEmoji, setShowNewEmoji] = useState(false);
   const [newEmojiGlyph, setNewEmojiGlyph] = useState('★');
   const [newEmojiCode, setNewEmojiCode] = useState('');
@@ -653,6 +654,15 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                               {em.glyph}
                             </button>
                           ))}
+                          <button
+  type="button"
+  onClick={() => setReactionPickerFor((current) => current === msg.id ? null : msg.id)}
+  className="rounded px-1.5 py-0.5 text-xs hover:opacity-100"
+  style={{ color: 'var(--kith-text-muted)' }}
+  title="Choose an emoji reaction"
+>
+  <Smile className="h-4 w-4" />
+</button>
                           {!isMine && (
                             <button
                               type="button"
@@ -680,7 +690,20 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               </div>
             )}
           </div>
-
+{reactionPickerFor === msg.id && (
+  <div className="mt-2">
+    <EmojiPicker
+      onEmojiClick={(emojiData) => {
+        onReact(msg.id, emojiData.emoji);
+        setReactionPickerFor(null);
+      }}
+      width="100%"
+      height={350}
+      searchPlaceHolder="Search emojis..."
+      previewConfig={{ showPreview: false }}
+    />
+  </div>
+)}
           {/* Inline quick tip prompt */}
           {tipTarget && (
             <div
@@ -735,6 +758,18 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               className="border-t px-6 py-3"
               style={{ borderColor: 'var(--kith-border)', background: 'var(--kith-surface)' }}
             >
+              <div className="mx-auto mb-3 max-w-3xl">
+  <EmojiPicker
+    onEmojiClick={(emojiData) => {
+      setDraft((prev) => `${prev}${prev ? ' ' : ''}${emojiData.emoji}`);
+      setShowEmojiPicker(false);
+    }}
+    width="100%"
+    height={350}
+    searchPlaceHolder="Search emojis..."
+    previewConfig={{ showPreview: false }}
+  />
+</div>
               <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
                 {customEmojis.map((em) => (
                   <button
