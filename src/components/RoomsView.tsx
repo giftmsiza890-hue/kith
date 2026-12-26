@@ -683,9 +683,19 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                           </button>
                         </div>
                       </div>
-                                            {reactionPickerFor === msg.id && (
-                        <div className="mt-2">
-                          <EmojiPicker
+ {reactionPickerFor === msg.id && (
+  <div className="mt-2">
+    <div className="mb-2 flex justify-end">
+      <button
+        type="button"
+        onClick={() => setReactionPickerFor(null)}
+        className="rounded-md px-3 py-1 text-xs"
+        style={{ color: 'var(--kith-text-muted)' }}
+      >
+        Close ✕
+      </button>
+    </div>
+    <EmojiPicker                                         
                             onEmojiClick={(emojiData) => {
                               onReact(msg.id, emojiData.emoji);
                               setReactionPickerFor(null);
