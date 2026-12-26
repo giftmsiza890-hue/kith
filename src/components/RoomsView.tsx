@@ -683,6 +683,20 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
                           </button>
                         </div>
                       </div>
+                                            {reactionPickerFor === msg.id && (
+                        <div className="mt-2">
+                          <EmojiPicker
+                            onEmojiClick={(emojiData) => {
+                              onReact(msg.id, emojiData.emoji);
+                              setReactionPickerFor(null);
+                            }}
+                            width="100%"
+                            height={350}
+                            searchPlaceHolder="Search emojis..."
+                            previewConfig={{ showPreview: false }}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -690,20 +704,7 @@ export const RoomsView: React.FC<RoomsViewProps> = ({
               </div>
             )}
           </div>
-{reactionPickerFor === msg.id && (
-  <div className="mt-2">
-    <EmojiPicker
-      onEmojiClick={(emojiData) => {
-        onReact(msg.id, emojiData.emoji);
-        setReactionPickerFor(null);
-      }}
-      width="100%"
-      height={350}
-      searchPlaceHolder="Search emojis..."
-      previewConfig={{ showPreview: false }}
-    />
-  </div>
-)}
+
           {/* Inline quick tip prompt */}
           {tipTarget && (
             <div
